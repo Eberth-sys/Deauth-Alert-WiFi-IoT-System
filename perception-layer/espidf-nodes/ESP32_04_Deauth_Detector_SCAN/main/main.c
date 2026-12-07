@@ -414,8 +414,34 @@ static void wifi_sniffer_callback(void* buf, wifi_promiscuous_pkt_type_t type) {
 
 // BLE GAP handler (publicidad)
 static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t* param) {
-    if (event == ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT)
-        ESP_LOGI(TAG, "Advertising configurado");
+    switch (event) {
+        case ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT:
+            ESP_LOGI(TAG, "Advertising configurado");
+            break;
+
+        case ESP_GAP_BLE_SEC_REQ_EVT:
+            // (DT-28) Aceptar la solicitud de emparejamiento del central (receptor BLE).
+            esp_ble_gap_security_rsp(param->ble_security.ble_req.bd_addr, true);
+            ESP_LOGI(TAG, "Solicitud de emparejamiento aceptada");
+            break;
+
+        case ESP_GAP_BLE_AUTH_CMPL_EVT: {
+            esp_bd_addr_t *bd_addr = &param->ble_security.auth_cmpl.bd_addr;
+            ESP_LOGI(TAG, "ble_auth_cmpl addr=%02x:%02x:%02x:%02x:%02x:%02x success=%d mode=%u",
+                     (*bd_addr)[0], (*bd_addr)[1], (*bd_addr)[2],
+                     (*bd_addr)[3], (*bd_addr)[4], (*bd_addr)[5],
+                     param->ble_security.auth_cmpl.success,
+                     (unsigned)param->ble_security.auth_cmpl.auth_mode);
+            if (!param->ble_security.auth_cmpl.success) {
+                ESP_LOGW(TAG, "Emparejamiento fallido: reason=0x%x",
+                         param->ble_security.auth_cmpl.fail_reason);
+            }
+            break;
+        }
+
+        default:
+            break;
+    }
 }
 
 // GATT BLE handler
