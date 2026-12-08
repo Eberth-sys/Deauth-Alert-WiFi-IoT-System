@@ -155,7 +155,10 @@ static bool string_to_uuid(const char* uuid_str, uint8_t* uuid128) {
     return true;
 }
 
-// Configura seguridad para las conexiones BLE (modo seguro con autenticación)
+// Configura la seguridad de las conexiones BLE. Pide Secure Connections con MITM,
+// pero el nodo declara que no tiene entrada ni salida (ESP_IO_CAP_NONE), así que el
+// emparejamiento es Just Works: el enlace queda cifrado, sin autenticar al receptor
+// y sin vínculo (auth_mode 0x08, DT-28).
 static void setup_ble_security() {
     esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_MITM;
     esp_ble_io_cap_t iocap = ESP_IO_CAP_NONE;
