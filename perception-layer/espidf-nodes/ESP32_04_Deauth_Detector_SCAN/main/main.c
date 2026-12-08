@@ -28,6 +28,7 @@
 #define DEAUTH_DIAG 0
 #endif
 #if DEAUTH_DIAG
+#include <stdio.h>              // printf() de la linea [DIAG], sin el prefijo de ESP_LOG
 #include "esp_system.h"         // esp_get_minimum_free_heap_size()
 #include "esp_timer.h"          // uptime de 64 bits (sin wrap) para la linea [DIAG]
 #include "deauth_diag.h"        // Helper portable de instrumentacion (F6a-1)
@@ -285,10 +286,13 @@ static void report_window_5s(TickType_t* last_tick) {
     }
 
     // Linea diagnostica: SOLO por consola serie, NUNCA por BLE (no toca el contrato JSON v1).
+    // Se imprime con printf, sin el prefijo de ESP_LOG (color, nivel, tiempo y TAG), igual que
+    // Serial.println en los nodos Arduino: tools/parse_diag.py solo toma las lineas que
+    // empiezan con "[DIAG] " e ignora las demas sin avisar.
     {
         const uint64_t up_ms = (uint64_t)(esp_timer_get_time() / 1000);
         int n = deauth_diag_format(&snap, &d, NODE_ID, up_ms, diag_line, sizeof(diag_line));
-        if (n > 0 && (size_t)n < sizeof(diag_line)) ESP_LOGI(TAG, "%s", diag_line);
+        if (n > 0 && (size_t)n < sizeof(diag_line)) printf("%s\n", diag_line);
     }
 }
 #endif  /* DEAUTH_DIAG */
