@@ -155,7 +155,10 @@ static bool string_to_uuid(const char* uuid_str, uint8_t* uuid128) {
     return true;
 }
 
-// Configura seguridad para las conexiones BLE (modo seguro con autenticación)
+// Configura la seguridad de las conexiones BLE. Pide Secure Connections con MITM,
+// pero el nodo declara que no tiene entrada ni salida (ESP_IO_CAP_NONE), así que el
+// emparejamiento es Just Works: el enlace queda cifrado, sin autenticar al receptor
+// y sin vínculo (auth_mode 0x08, DT-28).
 static void setup_ble_security() {
     esp_ble_auth_req_t auth_req = ESP_LE_AUTH_REQ_SC_MITM;
     esp_ble_io_cap_t iocap = ESP_IO_CAP_NONE;
@@ -418,6 +421,27 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
         case ESP_GAP_BLE_ADV_DATA_SET_COMPLETE_EVT:
             ESP_LOGI(TAG, "Configuración de advertising completada");
             break;
+
+        case ESP_GAP_BLE_SEC_REQ_EVT:
+            // (DT-28) Aceptar la solicitud de emparejamiento del central (receptor BLE).
+            esp_ble_gap_security_rsp(param->ble_security.ble_req.bd_addr, true);
+            ESP_LOGI(TAG, "Solicitud de emparejamiento aceptada");
+            break;
+
+        case ESP_GAP_BLE_AUTH_CMPL_EVT: {
+            esp_bd_addr_t *bd_addr = &param->ble_security.auth_cmpl.bd_addr;
+            ESP_LOGI(TAG, "ble_auth_cmpl addr=%02x:%02x:%02x:%02x:%02x:%02x success=%d mode=%u",
+                     (*bd_addr)[0], (*bd_addr)[1], (*bd_addr)[2],
+                     (*bd_addr)[3], (*bd_addr)[4], (*bd_addr)[5],
+                     param->ble_security.auth_cmpl.success,
+                     (unsigned)param->ble_security.auth_cmpl.auth_mode);
+            if (!param->ble_security.auth_cmpl.success) {
+                ESP_LOGW(TAG, "Emparejamiento fallido: reason=0x%x",
+                         param->ble_security.auth_cmpl.fail_reason);
+            }
+            break;
+        }
+
         default:
             break;
     }
